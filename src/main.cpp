@@ -622,11 +622,44 @@ public:
     }
 };
 
+void print_help() {
+    std::string_view usage = R"(
+Usage: sg [OPTIONS] QUERY
+
+Options:
+  -h, --help             Show help.
+
+Query:
+  All search terms must be satisfied for a line to match.
+
+    sg foo               Substring match. Matches 'foo' and 'foobar'.
+
+    sg foo bar           AND match. Both terms must match the same line.
+                         Matches 'foo baz bar'.
+
+    sg w:foo             Word match. Use the 'word:' or 'w:' prefix to
+                         match whole words. Matches 'foo', but not
+                         'foobar' or 'bazfoo'.
+
+    sg foo . bar         Follows operator ('.'). One term must immediately
+                         follow another. Matches 'foo bar', but not
+                         'foo baz bar'.
+)";
+    while (::isspace(usage.front())) {
+        usage.remove_prefix(1);
+    }
+    while (::isspace(usage.back())) {
+        usage.remove_suffix(1);
+    }
+    std::println("{}", usage);
+}
+
 /**
  * Main search app.
  */
 class SearchApp {
     std::queue<Entry>       _file_queue{};
+    std::string             _query_str{};
     Query                   _query{};
     std::string             _file_backing{};
     MatchInfo               _match_info{};
@@ -636,17 +669,35 @@ class SearchApp {
     FileFilter              _filter{};
     std::vector<Hit>        _hit_terms{};
     std::vector<Hit>        _line_hits{};
+    bool                    _help{};
 
 private:
+
     void setup(int argc, char** argv) {
+        std::span<char*> args = { argv, argv + argc };
+        args = args.subspan(1);
+
+        // Parse some options before the query.
+        while (!args.empty()) {
+            std::string_view arg = args.front();
+            if (arg == "--help" || arg == "-h") {
+                _help = true;
+                args = args.subspan(1);
+                continue;
+            }
+
+            break;
+        }
+
         std::stringstream ss;
-        for (size_t i = 1; i < static_cast<size_t>(argc); i++) {
-            if (i) {
+        int i = 0;
+        for (const auto& arg : args) {
+            if (i++) {
                 ss << ' ';
             }
-            ss << argv[i];
+            ss << arg;
         }
-        _query = Query(ss.str());
+        _query_str = ss.str();
     }
 
     void add_children(const Entry& path) {
@@ -716,6 +767,13 @@ private:
 public:
     int run(int argc, char** argv) {
         setup(argc, argv);
+
+        if (_help) {
+            print_help();
+            return 0;
+        }
+
+        _query = Query(_query_str);
 
         _file_queue.emplace(".");
 
