@@ -507,10 +507,6 @@ private:
                 throw std::runtime_error("Parsing term but encountered EOF.");
             }
 
-            if (_t.kind != Token::Kind::IDENT) {
-                throw std::runtime_error(std::format("Expected term but got '{}'", _t.image));
-            }
-
             if (_t.image == "word" || _t.image == "w") {
                 std::string_view w = _t.image;
                 Token colon;
